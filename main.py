@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import FastAPI, HTTPException
 import re
 from pydantic import BaseModel, Field
@@ -96,21 +97,22 @@ class HealthResponse(BaseModel):
     model_loaded: bool
 
 """
-task 4: Model Loading anf=d Lifespan management 
+task 4: Model Loading and Lifespan management 
 load the model and tokenizer when the server starts and unload them when the server stops
 """
 dl_model ={}
+def _load_artifacts():
+    with open(tokenizer_path, "rb") as file:
+        dl_model['tokenizer'] = pickle.load(file)
+    dl_model['BiGRU'] = load_model(model_path, compile=False)
+    print("Model and tokenizer loaded successfully!")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print("Loading model and tokenizer...")
-    dl_model['BiGRU']=load_model(model_path)
-    with open(tokenizer_path,"rb") as file:  # rb - read binary
-        dl_model['tokenizer'] = pickle.load(file)
-    print("Model and tokenizer loaded successfully!.")
-
-    yield # Model & tokenizer are loaded,& server is running & at this point model waits for request 
-
-    dl_model.clear()
+    print("Starting background model load...")
+    asyncio.create_task(asyncio.to_thread(_load_artifacts))
+    yield
+    dl_model.clear()    
 
 """
 Task 5: Mount the static files to the FastAPI app (Claude)
